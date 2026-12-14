@@ -735,6 +735,40 @@ class InputModel {
     }
   }
 
+  // CloudMor: plain Left/Right arrows switch the remote display (leftmost = 1)
+  // when enabled and the remote has 2+ monitors.
+  bool _arrowSwitchEnabled() {
+    if (bind.mainGetUserDefaultOption(key: kKeyArrowSwitchDisplay) == 'N') {
+      return false;
+    }
+    final pi = parent.target?.ffiModel.pi;
+    return pi != null && pi.displays.length >= 2;
+  }
+
+  bool _isArrowSwitchKey(LogicalKeyboardKey key) =>
+      key == LogicalKeyboardKey.arrowLeft ||
+      key == LogicalKeyboardKey.arrowRight;
+
+  void _doArrowSwitch(LogicalKeyboardKey key) {
+    final ffi = parent.target;
+    if (ffi == null) return;
+    final pi = ffi.ffiModel.pi;
+    final total = pi.displays.length;
+    if (total < 2) return;
+    final delta = key == LogicalKeyboardKey.arrowLeft ? -1 : 1;
+    final order = displayOrderByPosition(pi);
+    final curRank = order.indexOf(pi.currentDisplay);
+    final target = order[((curRank < 0 ? 0 : curRank) + delta + total) % total];
+    if (target == pi.currentDisplay) return;
+    final individual = pi.isSupportMultiDisplay &&
+        bind.sessionGetDisplaysAsIndividualWindows(sessionId: sessionId) == 'Y';
+    if (individual) {
+      openMonitorInNewTabOrWindow(target, id, pi);
+    } else {
+      openMonitorInTheSameTab(target, ffi, pi, updateCursorPos: false);
+    }
+  }
+
   KeyEventResult handleRawKeyEvent(RawKeyEvent e) {
     if (isViewOnly) return KeyEventResult.handled;
     if (isViewCamera) return KeyEventResult.handled;
@@ -810,6 +844,20 @@ class InputModel {
       _releaseTrackedRawShiftKeyEventIfNeeded();
     }
 
+    // CloudMor: intercept plain Left/Right arrows for display switching (no
+    // modifiers, so Ctrl/Alt/… + arrow still reach the remote). Consume the
+    // up/repeat too so no stray arrow key is sent to the remote.
+    if ((isDesktop || isWebDesktop) &&
+        _isArrowSwitchKey(key) &&
+        !(e.isAltPressed ||
+            e.isControlPressed ||
+            e.isMetaPressed ||
+            e.isShiftPressed) &&
+        _arrowSwitchEnabled()) {
+      if (e is RawKeyDownEvent && !e.repeat) _doArrowSwitch(key);
+      return KeyEventResult.handled;
+    }
+
     // * Currently mobile does not enable map mode
     if ((isDesktop || isWebDesktop) && keyboardMode == kKeyMapMode) {
       mapKeyboardModeRaw(e, iosCapsLock);
@@ -859,6 +907,15 @@ class InputModel {
       handleKeyUpEventModifiers(e);
     } else if (e is KeyDownEvent) {
       handleKeyDownEventModifiers(e);
+    }
+
+    // CloudMor: plain Left/Right arrows switch the remote display (see raw path).
+    if ((isDesktop || isWebDesktop) &&
+        _isArrowSwitchKey(e.logicalKey) &&
+        !(ctrl || alt || shift || command) &&
+        _arrowSwitchEnabled()) {
+      if (e is KeyDownEvent) _doArrowSwitch(e.logicalKey);
+      return KeyEventResult.handled;
     }
 
     bool isMobileAndMapMode = false;

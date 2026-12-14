@@ -3391,6 +3391,30 @@ Future<List<Rect>> getScreenRectList() async {
       : await getScreenListNotWayland();
 }
 
+// CloudMor: order the remote displays left-to-right (then top-to-bottom) by
+// their screen position, so the leftmost monitor is always #1. Returns a list
+// where entry[rank] is the real display index at that position.
+List<int> displayOrderByPosition(PeerInfo pi) {
+  final order = List<int>.generate(pi.displays.length, (i) => i);
+  order.sort((a, b) {
+    final da = pi.displays[a];
+    final db = pi.displays[b];
+    final cx = da.x.compareTo(db.x);
+    if (cx != 0) return cx;
+    final cy = da.y.compareTo(db.y);
+    if (cy != 0) return cy;
+    return a.compareTo(b);
+  });
+  return order;
+}
+
+// CloudMor: the position-based label (1 = leftmost) for a real display index.
+int displayPositionNumber(PeerInfo pi, int index) {
+  if (index < 0 || index >= pi.displays.length) return index + 1;
+  final rank = displayOrderByPosition(pi).indexOf(index);
+  return (rank < 0 ? index : rank) + 1;
+}
+
 openMonitorInTheSameTab(int i, FFI ffi, PeerInfo pi,
     {bool updateCursorPos = true, bool recordSelection = true}) {
   if (recordSelection) {

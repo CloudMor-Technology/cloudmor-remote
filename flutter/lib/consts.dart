@@ -241,6 +241,9 @@ const String kKeyShowDisplaysAsIndividualWindows =
 const String kKeyUseAllMyDisplaysForTheRemoteSession =
     'use_all_my_displays_for_the_remote_session';
 const String kKeyShowMonitorsToolbar = 'show_monitors_toolbar';
+// CloudMor: switch the remote display with plain Left/Right arrow keys.
+// Stored as a user-default option; absent/'' means ON (default on). 'N' = off.
+const String kKeyArrowSwitchDisplay = 'arrow_switch_display';
 const String kKeyReverseMouseWheel = "reverse_mouse_wheel";
 
 const String kMsgboxTextWaitingForImage = 'Connected, waiting for image...';

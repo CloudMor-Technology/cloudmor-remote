@@ -1072,8 +1072,10 @@ class _MonitorMenu extends StatelessWidget {
     required this.setRemoteState,
   }) : super(key: key);
 
+  // CloudMor: show the per-screen tabs inline by default (they only appear with
+  // 2+ monitors). Set the option to 'N' to collapse back to the dropdown.
   bool get showMonitorsToolbar =>
-      bind.mainGetUserDefaultOption(key: kKeyShowMonitorsToolbar) == 'Y';
+      bind.mainGetUserDefaultOption(key: kKeyShowMonitorsToolbar) != 'N';
 
   bool get supportIndividualWindows =>
       !isWeb && ffi.ffiModel.pi.isSupportMultiDisplay;
@@ -1109,7 +1111,32 @@ class _MonitorMenu extends StatelessWidget {
   }
 
   Widget buildMultiMonitorMenu(BuildContext context) {
-    return Row(children: buildMonitorList(context, true));
+    return Row(children: [
+      ...buildMonitorList(context, true),
+      _buildArrowSwitchToggle(context),
+    ]);
+  }
+
+  // CloudMor: toggle whether plain Left/Right arrows switch the remote display.
+  // Sits next to the screen tabs so it is reachable while the tabs are shown.
+  Widget _buildArrowSwitchToggle(BuildContext context) {
+    final on =
+        bind.mainGetUserDefaultOption(key: kKeyArrowSwitchDisplay) != 'N';
+    return _IconMenuButton(
+      tooltip: on
+          ? 'Arrow keys switch screens: on (click to turn off)'
+          : 'Arrow keys switch screens: off (click to turn on)',
+      topLevel: false,
+      color: on ? _ToolbarTheme.blueColor : _ToolbarTheme.inactiveColor,
+      hoverColor:
+          on ? _ToolbarTheme.hoverBlueColor : _ToolbarTheme.hoverInactiveColor,
+      icon: const Icon(Icons.swap_horiz, color: Colors.white, size: 18),
+      onPressed: () async {
+        await bind.mainSetUserDefaultOption(
+            key: kKeyArrowSwitchDisplay, value: on ? 'N' : '');
+        setRemoteState(() {});
+      },
+    );
   }
 
   Widget buildMonitorSubmenuWidget(BuildContext context) {
@@ -1139,7 +1166,7 @@ class _MonitorMenu extends StatelessWidget {
   }
 
   buildOneMonitorButton(i, curDisplay) => Text(
-        '${i + 1}',
+        '${displayPositionNumber(ffi.ffiModel.pi, i)}',
         style: TextStyle(
           color: i == curDisplay
               ? _ToolbarTheme.blueColor
@@ -1168,7 +1195,7 @@ class _MonitorMenu extends StatelessWidget {
                 ? ''
                 : isAllMonitors
                     ? 'All monitors'
-                    : '#{${i + 1}} monitor',
+                    : '#{${displayPositionNumber(pi, i)}} monitor',
             hMargin: isMulti ? null : 6,
             vMargin: isMulti ? null : 12,
             topLevel: false,
@@ -1201,7 +1228,8 @@ class _MonitorMenu extends StatelessWidget {
           );
         });
 
-    for (int i = 0; i < pi.displays.length; i++) {
+    // CloudMor: order the per-screen buttons left-to-right so #1 is leftmost.
+    for (final i in displayOrderByPosition(pi)) {
       monitorList.add(buildMonitorButton(i));
     }
     if (supportIndividualWindows && pi.displays.length > 1) {
@@ -1250,7 +1278,7 @@ class _MonitorMenu extends StatelessWidget {
             ),
             child: Center(
                 child: Text(
-              '${i + 1}',
+              '${displayPositionNumber(pi, i)}',
               style: TextStyle(
                 color: display.value == i
                     ? activeTextColor
