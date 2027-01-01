@@ -804,6 +804,7 @@ pub async fn start_ipc_url_server() {
                     Ok(Some(data)) => match data {
                         #[cfg(feature = "flutter")]
                         Data::UrlLink(url) => {
+                            crate::cloudmor_os_login::stash_from_url(&url);
                             let mut m = HashMap::new();
                             m.insert("name", "on_url_scheme_received");
                             m.insert("url", url.as_str());

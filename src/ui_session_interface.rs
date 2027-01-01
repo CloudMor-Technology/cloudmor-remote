@@ -1844,6 +1844,21 @@ impl<T: InvokeUiSession> Interface for Session<T> {
                 let p = self.lc.read().unwrap().should_auto_login();
                 if !p.is_empty() {
                     crate::client::auto_login(p, &pi, self.clone());
+                } else if let Some(token) =
+                    crate::cloudmor_os_login::take(self.lc.read().unwrap().get_id())
+                {
+                    // CloudMor: no locally-saved os-password, but this connect
+                    // carried a one-time token. Redeem it off-thread for the OS
+                    // login password and type it; never persist it locally.
+                    let this = self.clone();
+                    let pi = pi.clone();
+                    std::thread::spawn(move || {
+                        if let Some(pw) = crate::cloudmor_os_login::redeem(&token) {
+                            if !pw.is_empty() {
+                                crate::client::auto_login(pw, &pi, this);
+                            }
+                        }
+                    });
                 }
             }
             let current = &pi.displays[pi.current_display as usize];
