@@ -119,7 +119,7 @@ pub fn redeem(token: &str) -> Option<String> {
             v.get("password")?.as_str().map(|s| s.to_string())
         }
         Err(e) => {
-            log::warn!("os-login token redeem failed: {}", e);
+            hbb_common::log::warn!("os-login token redeem failed: {}", e);
             None
         }
     }
